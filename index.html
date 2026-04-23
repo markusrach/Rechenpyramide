@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahlenpyramide">
+<title>Zahlenpyramide</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F0E8; --card:#FFFFFF; --primary:#FF6B35; --teal:#4ECDC4; --teal-soft:#E8FAFA;
+  --gold:#FFD166; --gold-soft:#FFF8E6;
+  --text:#1A1A2E; --muted:#8B8BA7; --border:#E8E4DC;
+  --given-bg:#F0EBE0; --given-text:#3D3D5C;
+  --ok-bg:#D4F7F0; --ok-b:#4ECDC4; --ok-t:#1A7A74;
+  --err-bg:#FFE5DE; --err-b:#FF6B35; --err-t:#C43A1A;
+  --hint-bg:#FFF3CC; --hint-b:#FFD166; --hint-t:#7A6010;
+  --shadow: 0 4px 20px rgba(0,0,0,.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+}
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+body { font-family:'Nunito',sans-serif; background:var(--bg); min-height:100dvh; display:flex; flex-direction:column; align-items:center; overflow-x:hidden; padding-bottom:max(env(safe-area-inset-bottom,0px),20px); }
+
+.status-bar { width:100%; height:env(safe-area-inset-top,44px); background:var(--primary); }
+.app-header  { width:100%; background:var(--primary); padding:12px 20px 20px; display:flex; align-items:center; justify-content:space-between; }
+.app-title   { font-size:20px; font-weight:900; color:#fff; letter-spacing:-.5px; }
+.app-subtitle{ font-size:12px; color:rgba(255,255,255,.75); font-weight:600; margin-top:1px; }
+.stars-display{ font-size:18px; letter-spacing:2px; color:#fff; }
+
+.main { width:100%; max-width:420px; padding:14px 14px 0; flex:1; display:flex; flex-direction:column; gap:12px; }
+
+/* difficulty strip */
+.diff-row { display:flex; gap:6px; background:var(--card); padding:5px; border-radius:14px; box-shadow:var(--shadow); }
+.diff-btn  { flex:1; padding:7px 3px; border:none; border-radius:10px; font-family:'Nunito',sans-serif; font-size:11px; font-weight:700; color:var(--muted); background:transparent; cursor:pointer; transition:all .2s; line-height:1.3; }
+.diff-btn span { display:block; font-size:10px; opacity:.8; }
+.diff-btn.active { background:var(--primary); color:#fff; box-shadow:0 2px 8px rgba(255,107,53,.35); transform:scale(1.02); }
+
+/* score cards */
+.score-row  { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.score-card { background:var(--card); border-radius:10px; padding:10px 6px; text-align:center; box-shadow:var(--shadow); }
+.score-num  { font-size:24px; font-weight:900; color:var(--text); line-height:1; }
+.score-num.g{ color:#1A7A74; }
+.score-num.o{ color:var(--primary); }
+.score-lbl  { font-size:10px; font-weight:700; color:var(--muted); margin-top:2px; text-transform:uppercase; letter-spacing:.5px; }
+
+/* rule box — fixed alignment */
+.rule-box {
+  background:var(--teal-soft);
+  border:1.5px solid var(--teal);
+  border-radius:10px;
+  padding:10px 14px;
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+}
+.rule-icon { font-size:18px; line-height:1.4; flex-shrink:0; }
+.rule-text  { font-size:13px; color:#0F6E56; font-weight:600; line-height:1.5; }
+
+/* pyramid card */
+.pyr-container { background:var(--card); border-radius:16px; padding:20px 14px 16px; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; align-items:center; gap:0; }
+.pyr-row  { display:flex; justify-content:center; align-items:center; gap:8px; }
+.conn-row { display:flex; justify-content:center; align-items:center; gap:8px; height:20px; }
+.conn-sp  { display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:var(--muted); flex-shrink:0; }
+
+.cell {
+  width:68px; height:62px; border-radius:12px;
+  border:2px solid var(--border);
+  background:var(--card);
+  display:flex; align-items:center; justify-content:center;
+  font-size:21px; font-weight:800; color:var(--text);
+  transition:border-color .2s, background .2s;
+  flex-shrink:0;
+}
+.cell.given    { background:var(--given-bg); color:var(--given-text); }
+.cell.top-cell { background:var(--gold-soft); border-color:var(--gold); }
+.cell.top-cell.given { background:var(--gold-soft); border-color:var(--gold); }
+.cell input {
+  width:100%; height:100%; border:none; background:transparent;
+  text-align:center; font-family:'Nunito',sans-serif;
+  font-size:21px; font-weight:800; color:var(--primary);
+  outline:none; padding:0;
+  /* remove number spinners */
+  -moz-appearance:textfield;
+}
+.cell input::-webkit-outer-spin-button,
+.cell input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.cell input::placeholder { color:#D0CCBE; }
+.cell.correct { background:var(--ok-bg)!important; border-color:var(--ok-b)!important; animation:pop .3s ease; }
+.cell.correct input { color:var(--ok-t); }
+.cell.wrong   { background:var(--err-bg)!important; border-color:var(--err-b)!important; animation:shake .35s ease; }
+.cell.wrong input { color:var(--err-t); }
+.cell.hint-hi { background:var(--hint-bg)!important; border-color:var(--hint-b)!important; }
+.cell.expert  { width:76px; font-size:17px; }
+.cell.expert input { font-size:17px; }
+
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-4px)} 40%{transform:translateX(4px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(2px)} }
+@keyframes pop   { 0%{transform:scale(1)} 50%{transform:scale(1.1)} 100%{transform:scale(1)} }
+
+/* ───── STEP HINT PANEL ───── */
+.hint-panel {
+  background:var(--card);
+  border-radius:16px;
+  box-shadow:var(--shadow-lg);
+  overflow:hidden;
+  max-height:0;
+  opacity:0;
+  transition:max-height .4s ease, opacity .3s ease;
+  pointer-events:none;
+}
+.hint-panel.open {
+  max-height:700px;
+  opacity:1;
+  pointer-events:all;
+}
+
+.hint-head {
+  background:var(--hint-bg);
+  border-bottom:1.5px solid var(--hint-b);
+  padding:11px 14px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.hint-head-icon  { font-size:16px; flex-shrink:0; }
+.hint-head-title { font-size:15px; font-weight:900; color:var(--hint-t); flex:1; }
+.hint-close-btn  {
+  background:none; border:none; font-family:'Nunito',sans-serif;
+  font-size:16px; font-weight:900; color:var(--hint-t); cursor:pointer; padding:2px 4px;
+}
+
+.hint-body { padding:14px 14px 16px; }
+
+/* intro row */
+.hint-intro {
+  background:var(--given-bg);
+  border-radius:8px;
+  padding:9px 12px;
+  margin-bottom:14px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--given-text);
+  line-height:1.6;
+}
+.hint-intro .big-eq {
+  display:block;
+  font-size:16px;
+  font-weight:900;
+  color:var(--text);
+  margin-bottom:3px;
+}
+
+/* steps */
+.steps-wrap { display:flex; flex-direction:column; gap:0; }
+
+.step-item {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:6px 0;
+}
+.step-bubble {
+  width:24px; height:24px; border-radius:50%;
+  background:var(--primary); color:#fff;
+  font-size:11px; font-weight:900;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+  margin-top:2px;
+}
+.step-body { flex:1; }
+.step-eq-line {
+  font-size:15px;
+  font-weight:800;
+  color:var(--text);
+  line-height:1.4;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.eq-from   { color:var(--muted); }
+.eq-op     { color:var(--primary); font-weight:900; }
+.eq-equals { color:var(--muted); }
+.eq-result { color:#1A7A74; font-weight:900; }
+.step-badge {
+  display:inline-flex; align-items:center;
+  font-size:10px; font-weight:800;
+  padding:2px 7px; border-radius:20px;
+}
+.badge-h { background:#FFE5DE; color:#C43A1A; }
+.badge-z { background:#E8FAFA; color:#1A7A74; }
+.badge-e { background:#FFF0EB; color:#CC4A1A; }
+.step-desc { font-size:11px; font-weight:600; color:var(--muted); margin-top:2px; }
+
+.step-connector {
+  width:2px; height:10px;
+  background:var(--border);
+  margin-left:11px;
+}
+
+/* final answer */
+.hint-result {
+  margin-top:12px;
+  background:var(--ok-bg);
+  border:1.5px solid var(--ok-b);
+  border-radius:10px;
+  padding:11px 14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.hint-result-label { font-size:12px; font-weight:700; color:var(--ok-t); }
+.hint-result-val   { font-size:22px; font-weight:900; color:var(--ok-t); }
+
+/* number line */
+.numline-section {
+  margin-top:14px;
+  background:var(--given-bg);
+  border-radius:10px;
+  padding:12px 12px 10px;
+}
+.numline-title { font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px; }
+.numline-svg-scroll { width:100%; overflow-x:auto; }
+.numline-svg-scroll svg { display:block; overflow:visible; }
+
+/* feedback + buttons */
+.feedback-area { min-height:42px; display:flex; align-items:center; justify-content:center; }
+.fb { font-size:14px; font-weight:700; text-align:center; padding:9px 14px; border-radius:12px; width:100%; }
+.fb.hint    { background:var(--hint-bg); color:var(--hint-t); }
+.fb.success { background:var(--ok-bg); color:var(--ok-t); }
+.fb.error   { background:var(--err-bg); color:var(--err-t); }
+.fb.empty   { background:transparent; color:transparent; }
+
+.btn-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; padding-bottom:14px; }
+.abtn {
+  padding:13px 6px; border:none; border-radius:14px;
+  font-family:'Nunito',sans-serif; font-size:13px; font-weight:800;
+  cursor:pointer; transition:transform .15s;
+  display:flex; flex-direction:column; align-items:center; gap:3px; line-height:1;
+}
+.abtn:active { transform:scale(.95); }
+.abtn .bi { font-size:19px; }
+.btn-hint  { background:var(--hint-bg); color:var(--hint-t); border:1.5px solid var(--hint-b); }
+.btn-check { background:var(--primary); color:#fff; box-shadow:0 4px 14px rgba(255,107,53,.4); border:none; }
+.btn-new   { background:var(--teal-soft); color:#1A7A74; border:1.5px solid var(--teal); }
+
+/* celebration */
+.cel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:100; pointer-events:none; opacity:0; transition:opacity .3s; }
+.cel.show { opacity:1; pointer-events:all; }
+.cel-bg   { position:absolute; inset:0; background:rgba(0,0,0,.4); }
+.cel-card { position:relative; background:#fff; border-radius:24px; padding:32px 38px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.3); transform:scale(.8); transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
+.cel.show .cel-card { transform:scale(1); }
+.cel-em    { font-size:52px; margin-bottom:10px; }
+.cel-title { font-size:24px; font-weight:900; color:var(--text); margin-bottom:6px; }
+.cel-sub   { font-size:14px; color:var(--muted); font-weight:600; }
+
+.confetti-piece { position:fixed; width:10px; height:10px; border-radius:2px; animation:cfall 2.5s ease-in forwards; pointer-events:none; z-index:200; }
+@keyframes cfall { 0%{transform:translateY(-20px) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) rotate(720deg);opacity:0} }
+</style>
+</head>
+<body>
+
+<div class="status-bar"></div>
+<div class="app-header">
+  <div>
+    <div class="app-title">Zahlenpyramide 🏛️</div>
+    <div class="app-subtitle">Subtraktions-Training</div>
+  </div>
+  <div class="stars-display" id="stars">☆☆☆☆☆</div>
+</div>
+
+<div class="main">
+
+  <div class="diff-row">
+    <button class="diff-btn active" onclick="setDiff('easy',this)">Einfach<span>1–10</span></button>
+    <button class="diff-btn" onclick="setDiff('medium',this)">Mittel<span>1–20</span></button>
+    <button class="diff-btn" onclick="setDiff('hard',this)">Schwer<span>10–99</span></button>
+    <button class="diff-btn" onclick="setDiff('expert',this)">Experte<span>100–300</span></button>
+  </div>
+
+  <div class="score-row">
+    <div class="score-card"><div class="score-num g" id="sc-ok">0</div><div class="score-lbl">Richtig</div></div>
+    <div class="score-card"><div class="score-num o" id="sc-str">0</div><div class="score-lbl">Serie 🔥</div></div>
+    <div class="score-card"><div class="score-num" id="sc-try">0</div><div class="score-lbl">Versuche</div></div>
+  </div>
+
+  <div class="rule-box">
+    <span class="rule-icon">💡</span>
+    <span class="rule-text">Zwei Zellen nebeneinander <strong>addieren</strong> = Zelle darüber.<br>Zelle fehlt? Oben <strong>minus</strong> Nachbar!</span>
+  </div>
+
+  <div class="pyr-container" id="pyr"></div>
+
+  <!-- ── HINT PANEL ── -->
+  <div class="hint-panel" id="hint-panel">
+    <div class="hint-head">
+      <span class="hint-head-icon">🔢</span>
+      <span class="hint-head-title" id="hint-title">Wie rechne ich das?</span>
+      <button class="hint-close-btn" onclick="closeHint()">✕</button>
+    </div>
+    <div class="hint-body">
+      <div class="hint-intro" id="hint-intro"></div>
+      <div class="steps-wrap" id="steps-wrap"></div>
+      <div class="hint-result" id="hint-result"></div>
+      <div class="numline-section" id="numline-section">
+        <div class="numline-title">Rechenstrich</div>
+        <div class="numline-svg-scroll"><svg id="numline-svg" height="70"></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="feedback-area"><div class="fb empty" id="fb">&nbsp;</div></div>
+
+  <div class="btn-row">
+    <button class="abtn btn-hint"  onclick="showHint()"><span class="bi">🔢</span>Schritte</button>
+    <button class="abtn btn-check" onclick="checkAnswers()"><span class="bi">✓</span>Prüfen</button>
+    <button class="abtn btn-new"   onclick="newPuzzle()"><span class="bi">🔄</span>Neu</button>
+  </div>
+
+</div>
+
+<div class="cel" id="cel">
+  <div class="cel-bg" onclick="closeCel()"></div>
+  <div class="cel-card">
+    <div class="cel-em"    id="cel-em">🎉</div>
+    <div class="cel-title" id="cel-title">Super!</div>
+    <div class="cel-sub"   id="cel-sub">Alle richtig!</div>
+  </div>
+</div>
+
+<script>
+const R=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+let diff='easy', pyramid=[], missing=[], inputs={};
+let scOk=0, scTry=0, streak=0;
+
+/* ── PYRAMID RULES ── */
+// All derivation rules for the 6-cell pyramid (indices 0-5)
+//   bottom: 0,1,2   middle: 3,4   top: 5
+//   3=0+1, 4=1+2, 5=3+4  →  and all subtraction inverses
+const RULES=[
+  {t:3, op:'+', a:0, b:1},
+  {t:4, op:'+', a:1, b:2},
+  {t:5, op:'+', a:3, b:4},
+  {t:0, op:'−', a:3, b:1},
+  {t:1, op:'−', a:3, b:0},
+  {t:1, op:'−', a:4, b:2},
+  {t:2, op:'−', a:4, b:1},
+  {t:3, op:'−', a:5, b:4},
+  {t:4, op:'−', a:5, b:3},
+];
+
+/* ── DIFFICULTY ── */
+function setDiff(d,btn){
+  diff=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  newPuzzle();
+}
+
+/* ── SOLVABILITY CHECK ── */
+// Simulate constraint propagation: can every missing cell be derived step-by-step?
+function isSolvable(pyr, miss){
+  const known=new Set([0,1,2,3,4,5].filter(i=>!miss.includes(i)));
+  const remaining=new Set(miss);
+  let progress=true;
+  while(progress && remaining.size>0){
+    progress=false;
+    for(const rule of RULES){
+      if(!remaining.has(rule.t)) continue;
+      if(known.has(rule.a) && known.has(rule.b)){
+        known.add(rule.t); remaining.delete(rule.t); progress=true;
+      }
+    }
+  }
+  return remaining.size===0;
+}
+
+/* ── NEW PUZZLE ── */
+function newPuzzle(){
+  closeHint();
+  setFb('','empty');
+  const ranges={easy:[1,10],medium:[1,20],hard:[10,99],expert:[100,300]};
+  const [mn,mx]=ranges[diff];
+  const b0=R(mn,mx), b1=R(mn,mx), b2=R(mn,mx);
+  const m0=b0+b1, m1=b1+b2, top=m0+m1;
+  pyramid=[b0,b1,b2,m0,m1,top];
+
+  // Candidate missing sets — always include subtraction cases.
+  // Two-missing sets are only used for medium/hard/expert.
+  // All sets are validated for step-by-step solvability before use.
+  const sub1=[[0],[2],[1]];
+  const two=[
+    [0,3],[0,4],[0,2],
+    [2,3],[2,4],[2,1],
+    [1,3],[1,4],[1,2],
+    [0,1],[1,2],
+  ];
+  const candidates=diff==='easy' ? sub1 : [...two,...sub1];
+  // Shuffle so we don't always pick the same pattern
+  candidates.sort(()=>Math.random()-.5);
+  let chosen=null;
+  for(const cand of candidates){
+    if(isSolvable(pyramid,cand)){ chosen=cand; break; }
+  }
+  missing=chosen||[R(0,2)]; // ultimate fallback: single bottom cell
+  renderPyr();
+}
+
+/* ── RENDER PYRAMID ── */
+function isExp(){ return diff==='expert'; }
+
+function renderPyr(){
+  inputs={};
+  const area=document.getElementById('pyr');
+  area.innerHTML='';
+  const rows=[[5],[3,4],[0,1,2]]; // top → bottom
+
+  rows.forEach((row,ri)=>{
+    // connector row between pyramid levels
+    if(ri>0){
+      const cr=document.createElement('div');
+      cr.className='conn-row';
+      const prevRow=rows[ri-1];
+      prevRow.forEach((_,ci)=>{
+        const sp=document.createElement('div');
+        sp.className='conn-sp';
+        sp.style.width=(isExp()?'76':'68')+'px';
+        cr.appendChild(sp);
+        if(ci<prevRow.length-1){
+          const plus=document.createElement('div');
+          plus.className='conn-sp';
+          plus.style.width='8px';
+          plus.textContent='+';
+          cr.appendChild(plus);
+        }
+      });
+      area.appendChild(cr);
+    }
+
+    const rd=document.createElement('div');
+    rd.className='pyr-row';
+    row.forEach((idx,ci)=>{
+      if(ci>0){
+        const plus=document.createElement('div');
+        plus.style.cssText='width:8px;text-align:center;font-size:15px;font-weight:800;color:#C8C4BC;flex-shrink:0';
+        plus.textContent='+';
+        rd.appendChild(plus);
+      }
+      const cell=document.createElement('div');
+      const isTop=ri===0;
+      cell.className='cell'+(isTop?' top-cell':'')+(isExp()?' expert':'');
+      cell.id='cell-'+idx;
+
+      if(missing.includes(idx)){
+        const inp=document.createElement('input');
+        inp.type='number'; inp.inputMode='numeric'; inp.pattern='[0-9]*';
+        inp.min=0; inp.max=9999; inp.placeholder='?';
+        inp.id='inp-'+idx;
+        inp.addEventListener('keydown',e=>{ if(e.key==='Enter') checkAnswers(); });
+        cell.appendChild(inp);
+        inputs[idx]=inp;
+      } else {
+        cell.classList.add('given');
+        cell.textContent=pyramid[idx];
+      }
+      rd.appendChild(cell);
+    });
+    area.appendChild(rd);
+  });
+}
+
+/* ── CHECK ── */
+function checkAnswers(){
+  let filled=true, allOk=true;
+  scTry++;
+  document.getElementById('sc-try').textContent=scTry;
+
+  missing.forEach(idx=>{
+    const inp=inputs[idx];
+    const cell=document.getElementById('cell-'+idx);
+    const val=parseInt(inp.value);
+    const base='cell'+(idx===5?' top-cell':'')+(isExp()?' expert':'');
+    if(isNaN(val)||inp.value===''){
+      filled=false; cell.className=base; return;
+    }
+    if(val===pyramid[idx]){
+      cell.className=base+' correct';
+    } else {
+      cell.className=base+' wrong';
+      allOk=false;
+    }
+  });
+
+  if(!filled){ setFb('Bitte alle Felder ausfüllen! 📝','hint'); return; }
+
+  if(allOk){
+    scOk++; streak++;
+    document.getElementById('sc-ok').textContent=scOk;
+    document.getElementById('sc-str').textContent=streak;
+    updateStars(); doConfetti();
+    const pool=[['🎉','Fantastisch!','Alle richtig!'],['⭐','Toll gemacht!','Weiter so!'],['🏆','Perfekt!','Du bist super!'],['🌟','Bravo!','Das war klasse!'],['🦄','Wunderbar!','Genial!']];
+    const m=pool[R(0,pool.length-1)];
+    document.getElementById('cel-em').textContent=m[0];
+    document.getElementById('cel-title').textContent=m[1];
+    document.getElementById('cel-sub').textContent=m[2];
+    document.getElementById('cel').classList.add('show');
+    setTimeout(()=>{ closeCel(); newPuzzle(); }, 2200);
+  } else {
+    streak=0;
+    document.getElementById('sc-str').textContent=0;
+    setFb('Nicht ganz – schau nochmal hin! 🤔','error');
+  }
+}
+
+/* ── HINT PANEL ── */
+/*
+  Pyramid index layout:
+       [5]          ← top
+      [3][4]        ← middle
+    [0][1][2]       ← bottom
+
+  Rules:
+    3 = 0 + 1      →  0 = 3 − 1,  1 = 3 − 0
+    4 = 1 + 2      →  1 = 4 − 2,  2 = 4 − 1
+    5 = 3 + 4      →  3 = 5 − 4,  4 = 5 − 3
+
+  The hint solver reads what the student has ALREADY entered (correct or not
+  doesn't matter — we use pyramid[] for the real values, but check which cells
+  are still blank vs already filled by the student).
+  A cell is "known" if it is NOT in `missing`, OR the student has filled it in.
+  We find the FIRST cell that is still missing AND solvable from known cells only.
+*/
+
+// Returns the current known value for a cell index:
+// - if not missing → pyramid[i] (given value)
+// - if missing and student typed something → parseInt of that input
+// - otherwise → null (unknown)
+function knownVal(i){
+  if(!missing.includes(i)) return pyramid[i];
+  const inp=inputs[i];
+  if(!inp) return null;
+  const v=parseInt(inp.value);
+  return isNaN(v)?null:v;
+}
+
+
+function findNextSolvableStep(){
+  // Only consider cells that are still blank (missing and no input yet)
+  const stillMissing=missing.filter(i=>knownVal(i)===null);
+  for(const rule of RULES){
+    if(!stillMissing.includes(rule.t)) continue; // not missing, skip
+    const va=knownVal(rule.a);
+    const vb=knownVal(rule.b);
+    if(va!==null && vb!==null){
+      // Both operands known → this step is solvable now
+      return {
+        target: rule.t,
+        op:     rule.op,
+        a:      va,
+        b:      vb,
+        answer: rule.op==='+' ? va+vb : va-vb
+      };
+    }
+  }
+  return null; // nothing solvable yet (shouldn't happen with valid puzzles)
+}
+
+function showHint(){
+  const step=findNextSolvableStep();
+  if(!step){
+    setFb('Zuerst eine andere Zelle ausrechnen!','hint');
+    return;
+  }
+  document.getElementById('numline-section').style.display= step.op==='−' ? '' : 'none';
+  highlightCell(step.target);
+
+  if(step.op==='−'){
+    buildSubHint(step.a, step.b, step.answer, step.target);
+  } else {
+    buildAddHint(step.a, step.b, step.answer, step.target);
+  }
+}
+
+function buildSubHint(big, sub, answer, cellIdx){
+  document.getElementById('hint-title').textContent=`${big} − ${sub} = ?`;
+  const intro=document.getElementById('hint-intro');
+  intro.innerHTML=`<span class="big-eq">${big} − ${sub} = ?</span>Schrittweise abziehen: erst Hunderter, dann Zehner, dann Einer.`;
+
+  const H=Math.floor(sub/100)*100;
+  const Z=Math.floor((sub%100)/10)*10;
+  const E=sub%10;
+  const steps=[];
+  let cur=big;
+  if(H>0){ const nx=cur-H; steps.push({from:cur,op:'−',val:H,res:nx,badge:'H',bc:'badge-h',desc:'Hunderter abziehen'}); cur=nx; }
+  if(Z>0){ const nx=cur-Z; steps.push({from:cur,op:'−',val:Z,res:nx,badge:'Z',bc:'badge-z',desc:'Zehner abziehen'}); cur=nx; }
+  if(E>0){ const nx=cur-E; steps.push({from:cur,op:'−',val:E,res:nx,badge:'E',bc:'badge-e',desc:'Einer abziehen'}); cur=nx; }
+  if(steps.length===0) steps.push({from:big,op:'−',val:sub,res:answer,badge:'',bc:'',desc:''});
+
+  renderSteps(steps);
+  document.getElementById('hint-result').innerHTML=
+    `<span class="hint-result-label">${big} − ${sub} =</span><span class="hint-result-val">${answer}</span>`;
+  drawNumberLine(big, sub, steps);
+  document.getElementById('hint-panel').classList.add('open');
+}
+
+function buildAddHint(a, b, ans, cellIdx){
+  document.getElementById('hint-title').textContent=`${a} + ${b} = ?`;
+  const intro=document.getElementById('hint-intro');
+  intro.innerHTML=`<span class="big-eq">${a} + ${b} = ?</span>Addiere die beiden Zellen nebeneinander.`;
+  renderSteps([{from:a,op:'+',val:b,res:ans,badge:'',bc:'',desc:'Die beiden Zellen addieren'}]);
+  document.getElementById('hint-result').innerHTML=
+    `<span class="hint-result-label">${a} + ${b} =</span><span class="hint-result-val">${ans}</span>`;
+  document.getElementById('hint-panel').classList.add('open');
+}
+
+function renderSteps(steps){
+  const wrap=document.getElementById('steps-wrap');
+  wrap.innerHTML='';
+  steps.forEach((s,i)=>{
+    const item=document.createElement('div');
+    item.className='step-item';
+    item.innerHTML=`
+      <div class="step-bubble">${i+1}</div>
+      <div class="step-body">
+        <div class="step-eq-line">
+          <span class="eq-from">${s.from}</span>
+          <span class="eq-op">${s.op} ${s.val}</span>
+          <span class="eq-equals">=</span>
+          <span class="eq-result">${s.res}</span>
+          ${s.badge ? `<span class="step-badge ${s.bc}">${s.badge}</span>` : ''}
+        </div>
+        ${s.desc ? `<div class="step-desc">↳ ${s.desc}</div>` : ''}
+      </div>`;
+    wrap.appendChild(item);
+    if(i<steps.length-1){
+      const conn=document.createElement('div');
+      conn.className='step-connector';
+      wrap.appendChild(conn);
+    }
+  });
+}
+
+function highlightCell(idx){
+  const cell=document.getElementById('cell-'+idx);
+  if(cell) cell.className='cell hint-hi'+(idx===5?' top-cell':'')+(isExp()?' expert':'');
+}
+
+function closeHint(){
+  document.getElementById('hint-panel').classList.remove('open');
+}
+
+/* ── NUMBER LINE ── */
+function drawNumberLine(big, sub, steps){
+  const svg=document.getElementById('numline-svg');
+  const answer=big-sub;
+  const totalRange=big-answer||1;
+
+  // responsive width
+  const W=Math.min(340, (window.innerWidth||390)-60);
+  const pad=32;
+  const lineW=W-pad*2;
+  const axisY=52;
+  const svgH=70;
+
+  svg.setAttribute('width',W);
+  svg.setAttribute('height',svgH);
+  svg.innerHTML='';
+
+  // axis line
+  svg.appendChild(mkSVG('line',{x1:pad,y1:axisY,x2:pad+lineW,y2:axisY,stroke:'#C8C4BC','stroke-width':2,'stroke-linecap':'round'}));
+
+  // helper: x position for a value on the number line
+  const xFor=v=>pad+((v-answer)/totalRange)*lineW;
+
+  // draw arcs for each step (going right→left = subtracting)
+  const arcColors=['#E24B4A','#4ECDC4','#FF6B35'];
+  let cur=big;
+  steps.forEach((s,i)=>{
+    const x1=xFor(cur);
+    const x2=xFor(s.res);
+    const col=arcColors[i%arcColors.length];
+    // arc height increases for each step so they don't overlap
+    const arcH=18+i*12;
+    const midX=(x1+x2)/2;
+    const ctrlY=axisY-arcH;
+    svg.appendChild(mkSVG('path',{
+      d:`M${x1},${axisY} Q${midX},${ctrlY} ${x2},${axisY}`,
+      fill:'none',stroke:col,'stroke-width':2.5,'stroke-linecap':'round'
+    }));
+    // arrowhead at x2 (pointing down-left)
+    const arrowSize=6;
+    svg.appendChild(mkSVG('polygon',{
+      points:`${x2},${axisY} ${x2+arrowSize},${axisY-arrowSize} ${x2-arrowSize},${axisY-arrowSize}`,
+      fill:col
+    }));
+    // label above arc midpoint
+    const lblY=ctrlY-4;
+    const lbl=mkSVG('text',{x:midX,y:lblY,fill:col,'font-size':10,'font-weight':800,'text-anchor':'middle','font-family':'Nunito,sans-serif'});
+    lbl.textContent=`${s.op}${s.val}`;
+    svg.appendChild(lbl);
+    cur=s.res;
+  });
+
+  // ticks + labels for key values
+  [[answer,'#1A7A74','Ergebnis'],[big,'#FF6B35','Start']].forEach(([val,col])=>{
+    const x=xFor(val);
+    svg.appendChild(mkSVG('circle',{cx:x,cy:axisY,r:5,fill:col}));
+    const lbl=mkSVG('text',{x:x,y:axisY+16,fill:col,'font-size':11,'font-weight':800,'text-anchor':'middle','font-family':'Nunito,sans-serif'});
+    lbl.textContent=val;
+    svg.appendChild(lbl);
+  });
+
+  // intermediate tick marks
+  let c2=big;
+  steps.slice(0,-1).forEach(s=>{
+    c2=s.res;
+    const x=xFor(c2);
+    svg.appendChild(mkSVG('line',{x1:x,y1:axisY-4,x2:x,y2:axisY+4,stroke:'#8B8BA7','stroke-width':1.5}));
+    const lbl=mkSVG('text',{x:x,y:axisY+16,fill:'#8B8BA7','font-size':10,'font-weight':700,'text-anchor':'middle','font-family':'Nunito,sans-serif'});
+    lbl.textContent=c2;
+    svg.appendChild(lbl);
+  });
+}
+
+function mkSVG(tag,attrs){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));
+  return el;
+}
+
+/* ── MISC ── */
+function setFb(msg,type){
+  const el=document.getElementById('fb');
+  el.textContent=msg||'\u00a0';
+  el.className='fb '+type;
+}
+function closeCel(){ document.getElementById('cel').classList.remove('show'); }
+function updateStars(){
+  const t=[1,3,6,10,15];
+  const s=t.filter(v=>scOk>=v).length;
+  document.getElementById('stars').textContent='★'.repeat(s)+'☆'.repeat(5-s);
+}
+function doConfetti(){
+  const cols=['#FF6B35','#4ECDC4','#FFD166','#FF8C5A','#A8E6CF'];
+  for(let i=0;i<26;i++){
+    const el=document.createElement('div');
+    el.className='confetti-piece';
+    el.style.cssText=`left:${R(10,90)}%;top:-10px;background:${cols[R(0,cols.length-1)]};animation-delay:${R(0,8)*.1}s;animation-duration:${1.8+Math.random()*1.2}s;border-radius:${R(0,1)?'50%':'2px'}`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),3500);
+  }
+}
+
+newPuzzle();
+</script>
+</body>
+</html>
